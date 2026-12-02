@@ -10,6 +10,10 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.spring.first_student_mgmt.dto.StudentDto;
+import com.spring.first_student_mgmt.dto.CourseDto;
+import com.spring.first_student_mgmt.entity.Course;
+import com.spring.first_student_mgmt.mapper.CourseMapper;
+import com.spring.first_student_mgmt.repository.CourseRepository;
 import com.spring.first_student_mgmt.entity.Student;
 import com.spring.first_student_mgmt.exception.ResourceNotFoundException;
 import com.spring.first_student_mgmt.mapper.StudentMapper;
@@ -29,6 +33,41 @@ import lombok.AllArgsConstructor;
 public class StudentServiceImpl implements StudentService{
 
     private StudentRepository studentRepository;
+    private CourseRepository courseRepository;
+
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED, propagation = Propagation.REQUIRED)
+    public void enrollCourse(Long studentId, Long courseId) {
+        Student student = findStudent(studentId);
+        Course course = courseRepository.findById(courseId).orElseThrow(
+                () -> new ResourceNotFoundException("Course not exist with given id: " + courseId));
+        // 查询到的实体由 Hibernate 管理；事务提交时，集合的变化会写入中间表，无需再调用 save。
+        student.getCourses().add(course);
+    }
+
+    @Override
+    public List<CourseDto> getStudentCourses(Long studentId) {
+        // 在事务内读取延迟加载的课程集合，并转为 DTO 后返回。
+        return findStudent(studentId).getCourses().stream()
+                .map(CourseMapper::mapToCourseDto)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED, propagation = Propagation.REQUIRED)
+    public void dropCourse(Long studentId, Long courseId) {
+        Student student = findStudent(studentId);
+        if (!courseRepository.existsById(courseId)) {
+            throw new ResourceNotFoundException("Course not exist with given id: " + courseId);
+        }
+        // 只解除选课关系，不删除 Course。未选过这门课时无需修改。
+        student.getCourses().removeIf(course -> courseId.equals(course.getId()));
+    }
+
+    private Student findStudent(Long studentId) {
+        return studentRepository.findById(studentId).orElseThrow(
+                () -> new ResourceNotFoundException("Student not exist with given id: " + studentId));
+    }
 
     @Override
     // 方法上的配置覆盖类上的配置；省略 readOnly 时默认 false，允许写入。运行时异常默认触发回滚。

@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.spring.first_student_mgmt.dto.StudentDto;
+import com.spring.first_student_mgmt.dto.CourseDto;
 import com.spring.first_student_mgmt.service.StudentService;
 
 import lombok.AllArgsConstructor;
@@ -27,6 +28,25 @@ import lombok.AllArgsConstructor;
 @AllArgsConstructor 
 public class StudentController {
     private StudentService studentService;
+
+    @PutMapping("{studentId}/courses/{courseId}")
+    public ResponseEntity<Void> enrollCourse(@PathVariable("studentId") Long studentId,
+                                           @PathVariable("courseId") Long courseId) {
+        studentService.enrollCourse(studentId, courseId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("{studentId}/courses")
+    public ResponseEntity<List<CourseDto>> getStudentCourses(@PathVariable("studentId") Long studentId) {
+        return ResponseEntity.ok(studentService.getStudentCourses(studentId));
+    }
+
+    @DeleteMapping("{studentId}/courses/{courseId}")
+    public ResponseEntity<Void> dropCourse(@PathVariable("studentId") Long studentId,
+                                         @PathVariable("courseId") Long courseId) {
+        studentService.dropCourse(studentId, courseId);
+        return ResponseEntity.noContent().build();
+    }
 
     // build Add Student REST API
     // ResponseEntity: generic class(need to pass a type)
